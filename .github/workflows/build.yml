@@ -1,0 +1,80 @@
+name: Build apps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  VERSION: 0.1.${{ github.run_number }}
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ env.VERSION }}
+        run: gradle -p android assembleRelease --no-daemon
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk "Recording-Lab-${VERSION}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: Recording-Lab-*.apk
+
+  windows:
+    name: Windows EXE
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Copy the web app
+        shell: bash
+        run: rm -rf web && cp -r ../web web
+      - run: npm install --no-audit --no-fund
+      - run: npm pkg set version=${{ env.VERSION }}
+      - name: Build installer and portable EXE
+        run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: windows/dist/*.exe
+
+  release:
+    name: Publish release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: Recording Lab ${{ env.VERSION }}
+          body: |
+            Android: install `Recording-Lab-${{ env.VERSION }}.apk` (allow installs from your browser or file manager).
+            Windows: run the `Setup` EXE to install, or the `portable` EXE to run without installing.
+          files: out/*

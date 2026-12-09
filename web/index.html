@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recording Lab</title>
+<meta name="claude:search" content="A session audio recorder with two tabs: Record (takes, gain, five-band EQ, noise filter, WAV/FLAC/MP3 export, Google Drive upload) and Analyse (pitch contour, loudness per word, stressed word, model-versus-learner comparison). Boxy monochrome style with square corners, hard shadows and one deep-red highlight. Like a tape deck crossed with a pronunciation coach.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="skin-mono.css">
+<style>
+/* VOICE: a printed score pad for a trainer mid-session: plain, bold, boxy.
+   IDEA: a tape deck (Record) and a pronunciation chart (Analyse) sharing one set of parts.
+   PICTURE: the tilted tape card and the live waveform; in Analyse, the intonation curve.
+   COLOUR and TYPE: silver/near-black swap by theme, one red for "now"; Space Grotesk + JetBrains Mono.
+   LAYOUT: one 560px column, bottom tab bar, sheets rise from the bottom. */
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font-ui);overflow-x:clip}
+::selection{background:var(--hi);color:var(--onhi)}
+*{scrollbar-color:var(--mut) var(--bg)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.m{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.wrap{max-width:560px;margin:0 auto;padding:12px 16px 100px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.btn{min-height:44px;border:var(--line) solid var(--ink);background:var(--bg);box-shadow:var(--shadow-btn);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--mut)}
+.btn.pri{width:100%;height:60px;border:0;background:var(--ink);color:var(--bg);font-size:17px}
+.btn.live{background:var(--hi);color:var(--onhi);border:var(--line) solid var(--ink);box-shadow:4px 4px 0 var(--ink)}
+.btn svg{flex:none}
+.seg{display:flex;border:var(--line) solid var(--ink)}
+.seg button{flex:1;min-height:40px;min-width:44px;border:0;background:var(--bg);font-weight:700;font-size:14px;padding:0 10px}
+.seg button+button{border-left:var(--line) solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lbl{font-size:13px;font-weight:700;margin:18px 0 6px;display:flex;gap:8px;align-items:baseline}
+.lbl .m{font-weight:500;color:var(--mut);font-size:12px}
+.note{border:var(--line) solid var(--ink);background:var(--surf);padding:10px 12px;font-size:15px}
+.small{font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;height:52px}
+.word{font-weight:700;font-size:20px;letter-spacing:.04em;text-transform:uppercase}
+</style>
+<header>
+  <div class="word">Recording Lab</div>
+  <div class="seg" role="group" aria-label="Language">
+    <button id="lang-en" aria-pressed="true">EN</button><button id="lang-fr" aria-pressed="false">FR</button>
+  </div>
+</header>
+
+<!-- ============ RECORD ============ -->
+<style>
+.stage{perspective:900px;height:226px;position:relative;margin-top:4px}
+.tape,.tape-back{position:absolute;left:14px;top:8px;width:min(330px,calc(100% - 40px));height:176px;transform:rotateY(-16deg) rotateX(6deg);transform-origin:40% 50%}
+.tape-back{left:28px;top:24px;background:var(--ink)}
+.tape{border:var(--line) solid var(--ink);background:var(--surf);box-shadow:8px 8px 0 var(--ink);padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between;animation:sway 5s ease-in-out infinite alternate}
+@keyframes sway{to{transform:rotateY(-10deg) rotateX(4deg)}}
+.tape.flip{animation:flip .5s cubic-bezier(.2,.7,.2,1)}
+@keyframes flip{0%{transform:rotateY(-16deg) rotateX(6deg)}50%{transform:rotateY(-16deg) rotateX(96deg)}51%{transform:rotateY(-16deg) rotateX(-84deg)}100%{transform:rotateY(-16deg) rotateX(6deg)}}
+.tape-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tape-name{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-family:var(--font-num);font-size:12px;font-weight:700;padding:3px 7px;background:var(--ink);color:var(--bg)}
+.badge.on{background:var(--hi);color:var(--onhi)}
+.timer{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:clamp(34px,10vw,44px);font-weight:700;line-height:1}
+.dev{display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap}
+.dev select{min-height:40px;border:var(--line) solid var(--ink);background:var(--bg);font-size:16px;padding:0 8px;border-radius:0;max-width:100%}
+.wavebox{margin-top:10px;border:var(--line) solid var(--ink);height:92px;position:relative;cursor:pointer}
+.wavebox canvas{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)}
+.meter{display:flex;gap:2px;height:14px;margin-top:12px}
+.meter i{flex:1;background:var(--surf)}
+.meter i.on{background:var(--ink)}
+.meter i.pk{background:var(--hi)}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:4px}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.quick .btn{height:58px;flex-direction:column;align-items:flex-start;gap:0;padding:0 10px}
+.quick small{font-size:12px;color:var(--mut);font-weight:500}
+.quick b{font-family:var(--font-num);font-size:15px}
+.row2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.notice{margin-top:12px}
+table.takes{width:100%;border-collapse:collapse;border:var(--line) solid var(--ink)}
+.takes th{background:var(--ink);color:var(--bg);font:700 12px var(--font-num);text-align:left;height:36px;padding:0 10px}
+.takes td{height:46px;padding:0 10px;border-top:1px solid var(--ink);font-size:15px}
+.takes td.n{text-align:right;font-family:var(--font-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.takes tr.cur td{background:var(--hi);color:var(--onhi)}
+.takes tr[data-id]{cursor:pointer}
+.takes td button{all:unset;cursor:pointer;font-weight:700;display:block;width:100%}
+.takes td button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.acts .btn{flex:1 1 120px}
+.empty{border:var(--line) dashed var(--ink);padding:16px;font-size:15px}
+</style>
+<section id="p-rec" role="tabpanel" aria-labelledby="t-rec">
+  <div class="stage" aria-hidden="false">
+    <div class="tape-back"></div>
+    <div class="tape" id="tape">
+      <div class="tape-top"><div class="tape-name" id="tapeName">Take 01</div><div class="badge" id="badge">READY</div></div>
+      <div class="timer" id="timer">00:00.00</div>
+      <div class="m small" id="fmtLine">48 kHz · 24-bit</div>
+    </div>
+  </div>
+  <div class="dev">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    <label for="devSel" data-i18n="input">Input</label>
+    <select id="devSel"><option value="" data-i18n="devDefault">Default microphone</option></select>
+  </div>
+  <div class="wavebox" id="waveBox" role="img" aria-label="Waveform"><canvas id="wave"></canvas></div>
+  <div class="meter" id="meter" aria-hidden="true"></div>
+  <div class="scale m" aria-hidden="true"><span>-60</span><span>-24</span><span>-12</span><span>-6</span><span>0 dBFS</span></div>
+  <div class="quick">
+    <button class="btn" data-sheet="gain"><small data-i18n="gain">Gain</small><b id="qGain">+0 dB</b></button>
+    <button class="btn" data-sheet="eq"><small>EQ</small><b id="qEq">Voice</b></button>
+    <button class="btn" data-sheet="noise"><small data-i18n="noiseShort">Noise</small><b id="qNoise">50%</b></button>
+  </div>
+  <div style="margin-top:16px"><button class="btn pri" id="recBtn"><span id="recDot" style="width:16px;height:16px;border-radius:50%;background:var(--hi)"></span><span id="recLbl" data-i18n="start">Start recording</span></button></div>
+  <div class="note notice" id="micNote" hidden role="status"></div>
+  <div class="row2">
+    <button class="btn" id="openBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h7l2 2h9v11H3z"/></svg><span data-i18n="open">Open</span></button>
+    <button class="btn" id="sampleBtn"><span data-i18n="sample">Sample</span></button>
+    <button class="btn" id="playBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path id="playIcon" d="M7 4l13 8-13 8z"/></svg><span id="playLbl" data-i18n="play">Play</span></button>
+  </div>
+  <input type="file" id="file" accept="audio/*,.wav,.flac,.mp3,.m4a,.ogg" hidden>
+
+  <div class="lbl"><span data-i18n="takes">Takes</span><span class="m" id="takeCount"></span></div>
+  <div id="takesBox"></div>
+  <div class="acts" id="takeActs">
+    <button class="btn" id="anBtn"><span data-i18n="analyse">Analyse</span></button>
+    <button class="btn" id="expBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span data-i18n="export">Export</span></button>
+    <button class="btn" id="delBtn"><span data-i18n="delete">Delete</span></button>
+  </div>
+  <p class="small" data-i18n="keepNote">Takes stay while this page is open. The Android and Windows apps save them as files.</p>
+</section>
+
+<!-- ============ ANALYSE ============ -->
+<style>
+.q{margin:10px 0 2px;font-size:clamp(22px,6vw,28px);line-height:1.12;font-weight:700;text-wrap:balance}
+.q u{text-decoration-thickness:3px;text-underline-offset:5px;text-decoration-color:var(--hi)}
+.field{display:flex;gap:8px;margin-top:10px}
+.field input{flex:1;min-height:44px;border:var(--line) solid var(--ink);background:var(--bg);font-size:16px;padding:0 10px;border-radius:0}
+.chart{border:var(--line) solid var(--ink);box-shadow:var(--shadow-panel);background:var(--bg);height:170px;position:relative}
+.chart canvas{position:absolute;inset:0;width:100%;height:100%}
+.bars{display:flex;align-items:flex-end;height:92px}
+.bars>div{display:flex;flex-direction:column;justify-content:flex-end;padding:0 2px;height:100%}
+.bars>div>i{display:block;background:var(--ink)}
+.bars>div.s>i{background:var(--hi)}
+.wlab{display:flex}
+.wlab>div{text-align:center;font-size:13px;padding-top:6px;overflow:hidden;text-overflow:clip;white-space:nowrap}
+.wlab>div.s{color:var(--hi);font-weight:700;font-size:14px}
+.cmp{border:var(--line) solid var(--ink)}
+.cmp div{display:flex;justify-content:space-between;align-items:center;min-height:42px;padding:0 12px;font-size:15px;gap:10px}
+.cmp div+div{border-top:1px solid var(--ink)}
+.legend{display:flex;gap:16px;font-size:13px;margin-top:8px}
+.legend span{display:flex;align-items:center;gap:6px}
+.range{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px}
+.range input{flex:1;accent-color:var(--ink)}
+</style>
+<section id="p-an" role="tabpanel" aria-labelledby="t-an" hidden>
+  <h1 class="q" id="anTitle">—</h1>
+  <div class="m small" id="anSub"></div>
+  <div class="field"><label class="sr" for="words" data-i18n="wordsLbl">What was said</label><input id="words" placeholder="Type what was said to label the words"><button class="btn" id="wordsGo" data-i18n="label">Label</button></div>
+  <div class="range" id="rangeRow" hidden><span data-i18n="section">Section</span><input type="range" id="secStart" min="0" max="1" step="0.5" value="0"><span class="m" id="secLbl"></span></div>
+  <div class="lbl"><span data-i18n="pitch">Intonation</span><span class="m">Hz</span></div>
+  <div class="chart"><canvas id="pitch" role="img" aria-label="Pitch contour"></canvas></div>
+  <div class="legend" id="legend" hidden><span><i style="width:22px;height:4px;background:var(--ink)"></i><span data-i18n="model">Model</span></span><span><i style="width:22px;border-top:3px dashed var(--mut)"></i><span data-i18n="you">You</span></span></div>
+  <div class="lbl"><span data-i18n="loud">Loudness</span><span class="m" data-i18n="dbStress">dB · stress</span></div>
+  <div class="bars" id="bars"></div>
+  <div class="wlab" id="wlab"></div>
+  <div class="note" id="anNote" style="margin-top:14px" role="status"></div>
+  <div class="row2" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+    <button class="btn" id="anPlay"><span data-i18n="play">Play</span></button>
+    <button class="btn" id="anSlow"><span data-i18n="slow">Slow ×0.5</span></button>
+  </div>
+  <div class="lbl"><span data-i18n="compare">Compare with a model</span></div>
+  <div class="dev"><label for="cmpSel" class="sr" data-i18n="compare">Compare with a model</label><select id="cmpSel" style="flex:1"></select></div>
+  <div id="cmpBox" style="margin-top:10px"></div>
+  <div style="margin-top:14px"><button class="btn pri" id="againBtn"><span style="width:16px;height:16px;border-radius:50%;background:var(--hi)"></span><span data-i18n="again">Record another try</span></button></div>
+</section>
+
+<!-- ============ TAB BAR ============ -->
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--bg);border-top:var(--line) solid var(--ink);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs>div{width:100%;max-width:560px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+nav.tabs button{height:64px;border:0;background:var(--bg);font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav.tabs button+button{border-left:var(--line) solid var(--ink)}
+nav.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+</style>
+<nav class="tabs"><div role="tablist" aria-label="Sections">
+  <button role="tab" id="t-rec" aria-controls="p-rec" aria-selected="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span data-i18n="tabRec">Record</span></button>
+  <button role="tab" id="t-an" aria-controls="p-an" aria-selected="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h2l2-6 3 12 3-9 2 6 2-3h4"/></svg><span data-i18n="tabAn">Analyse</span></button>
+</div></nav>
+
+<!-- ============ SHEETS ============ -->
+<style>
+.veil{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 45%,transparent);z-index:10}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;display:flex;justify-content:center;animation:rise .25s cubic-bezier(.2,.7,.2,1)}
+@keyframes rise{from{transform:translateY(40px);opacity:0}}
+.sheet>div{width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--bg);border:var(--line) solid var(--ink);border-bottom:0;padding:16px 18px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+.sh-top{display:flex;justify-content:space-between;align-items:center}
+.sh-top h2{margin:0;font-size:20px}
+.x{width:44px;height:44px;border:var(--line) solid var(--ink);background:var(--bg);font-size:22px;font-weight:700;padding:0}
+.sl{display:grid;grid-template-columns:84px minmax(0,1fr) 72px;align-items:center;gap:10px;min-height:40px;font-size:14px}
+.sl input{accent-color:var(--ink);width:100%}
+.sl output{text-align:right;font-family:var(--font-num);font-weight:700;font-size:13px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--ink)}
+.eqc{border:var(--line) solid var(--ink);height:110px;position:relative}
+.eqc canvas{position:absolute;inset:0;width:100%;height:100%}
+</style>
+<div id="veil" class="veil" hidden></div>
+<div id="sound" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="soundH"><div>
+  <div class="sh-top"><h2 id="soundH" data-i18n="sound">Sound</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <div id="s-gain" class="sl"><label for="gainR" data-i18n="gain">Gain</label><input id="gainR" type="range" min="-12" max="24" step="0.5" value="0"><output id="gainO">+0.0 dB</output></div>
+  <div id="s-eq"><div class="lbl" style="margin-top:4px"><span data-i18n="eq">Equaliser</span></div>
+    <div class="seg" id="presets" role="group" aria-label="EQ preset"></div>
+    <div class="eqc" style="margin-top:10px"><canvas id="eqc" aria-hidden="true"></canvas></div>
+    <div class="sl" style="margin-top:6px"><label for="lcR" data-i18n="lowcut">Low cut</label><input id="lcR" type="range" min="0" max="300" step="10"><output id="lcO"></output></div>
+    <div id="bandRows"></div>
+  </div>
+  <div id="s-noise"><div class="lbl"><span data-i18n="nf">Noise filter</span></div>
+    <div class="sl"><label for="nrR" data-i18n="reduce">Reduce</label><input id="nrR" type="range" min="0" max="1" step="0.05"><output id="nrO"></output></div>
+    <div class="sl"><label for="gtR" data-i18n="gate">Gate</label><input id="gtR" type="range" min="-70" max="-25" step="1"><output id="gtO"></output></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="procOn" checked><span data-i18n="hearProc">Hear takes with these settings</span></label>
+</div></div>
+
+<div id="exp" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="expH"><div>
+  <div class="sh-top"><h2 id="expH">Export</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="small" data-i18n="format">Format</div>
+  <div class="seg" id="fmtSeg" role="group" aria-label="Format"><button data-f="wav">WAV</button><button data-f="flac">FLAC</button><button data-f="mp3">MP3</button></div>
+  <div class="seg" id="qSeg" role="group" aria-label="Quality"></div>
+  <div class="m small" id="expInfo"></div>
+  <label class="chk"><input type="checkbox" id="applyProc" checked><span data-i18n="applyProc">Apply gain, EQ and noise filter</span></label>
+  <button class="btn pri" id="driveBtn"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3h8l6 11-4 7H6l-4-7z"/><path d="M8 3l6 11h8M2 14h12l-4 7"/></svg><span data-i18n="drive">Export to Google Drive</span></button>
+  <button class="btn" id="saveBtn" style="height:52px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span data-i18n="save">Save file</span></button>
+  <div class="note" id="expMsg" role="status" hidden></div>
+</div></div>
+
+<div id="toast" class="note" role="status" hidden style="position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:20;display:flex;gap:12px;align-items:center;box-shadow:var(--shadow-panel);max-width:calc(100% - 32px)"></div>
+
+</div>
+<script type="application/json" id="sampleWords">[{"w":"I","a":0.0,"b":0.252},{"w":"never","a":0.252,"b":0.611},{"w":"said","a":0.611,"b":0.89},{"w":"she","a":0.89,"b":1.172},{"w":"stole","a":1.172,"b":1.54},{"w":"my","a":1.54,"b":1.868},{"w":"money","a":1.868,"b":2.171}]</script>
+<script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const STR = {
+ en:{input:'Input',devDefault:'Default microphone',gain:'Gain',noiseShort:'Noise',start:'Start recording',stop:'Stop',open:'Open',sample:'Sample',play:'Play',pause:'Pause',takes:'Takes',analyse:'Analyse',export:'Export',delete:'Delete',keepNote:'Takes stay while this page is open. The Android and Windows apps save them as files.',
+   wordsLbl:'What was said',wordsPh:'Type the sentence',label:'Label',section:'Section',pitch:'Intonation',model:'Model',you:'You',loud:'Loudness',dbStress:'dB · stress',slow:'Slow ×0.5',compare:'Compare with a model',again:'Record another try',tabRec:'Record',tabAn:'Analyse',
+   sound:'Sound',eq:'Equaliser',lowcut:'Low cut',nf:'Noise filter',reduce:'Reduce',gate:'Gate',hearProc:'Hear takes with these settings',format:'Format',applyProc:'Apply gain, EQ and noise filter',drive:'Export to Google Drive',save:'Save file',
+   ready:'READY',rec:'REC',off:'off',none:'None',noTakes:'No takes yet. Record one, open an audio file, or load the sample.',
+   micBlocked:'Recording needs the microphone, which this preview page cannot use. Install the Recording Lab app (Android or Windows) to record with your DJI Mic 2 or phone mic. Here you can open a recording or load the sample.',
+   micNone:'No microphone found. Plug in the DJI Mic 2 receiver and try again.',
+   strongest:(w,d,f)=>`Strongest ${w}: ${w==='word'?'':''}`,
+   noteWord:(l,d,f)=>`Strongest word: “${l}” · ${d} dB above the rest${f?`, pitch peak ${f} Hz`:''}`,
+   noteSyl:(l,d,f)=>`Strongest beat: #${l} · ${d} dB above the rest${f?`, pitch peak ${f} Hz`:''}. Type the sentence to label words.`,
+   estimated:'word boundaries estimated',known:'word timings from the sample',syl:'beats found from loudness',
+   sameStress:'Stress on the same word',range:'Pitch range',rate:'Speaking rate',yes:'yes',no:'no',wps:'words/s',bps:'beats/s',
+   pickModel:'Pick a take to compare',noOther:'Record or open another take to compare.',
+   sizeEst:s=>`≈ ${s}`,lossless:'lossless',zipNote:'This page saves WAV and FLAC inside a .zip; the apps save them directly.',
+   saving:'Preparing the file…',saved:'Saved.',declined:'Save cancelled.',uploading:'Uploading to Google Drive…',uploaded:n=>`Uploaded to Google Drive as ${n}.`,
+   driveMissing:'Google Drive isn’t connected. Add it in claude.ai Settings → Connectors, then try again.',driveReauth:'Reconnect Google Drive in claude.ai Settings → Connectors.',driveApproval:'Uploading needs your approval. Claude asks for it when this page is open on claude.ai.',driveUnavailable:'Google Drive export isn’t available here. Use Save file instead.',driveFail:'Google Drive didn’t confirm the upload. Check your Drive before trying again.',driveBig:'This file is too large to send from this page. Use Save file, or MP3.',
+   saveUnavailable:'Saving files isn’t available in this view. Use Google Drive instead.',
+   deleted:n=>`${n} deleted`,undo:'Undo',decodeFail:'That file couldn’t be read as audio. Try WAV, MP3 or FLAC.',takeWord:'Take',sampleName:'Sample sentence',analysing:'Analysing…',stereo:'stereo',keepApp:'Takes are kept on this device until you delete them.',driveAndroid:'Share to Google Drive',driveWin:'Save to Google Drive folder',
+   savedTo:p=>`Saved: ${p}`,shareHint:'Pick Google Drive in the share menu.',saveFail:'The file couldn’t be saved. Check free space and try again.',cancelled:'Cancelled.',float32:'32-bit float',oneBeat:'Only one sound found. Record a full sentence to see where the stress falls.'},
+ fr:{input:'Entrée',devDefault:'Micro par défaut',gain:'Gain',noiseShort:'Bruit',start:'Lancer l’enregistrement',stop:'Arrêter',open:'Ouvrir',sample:'Exemple',play:'Lire',pause:'Pause',takes:'Prises',analyse:'Analyser',export:'Exporter',delete:'Supprimer',keepNote:'Les prises restent tant que cette page est ouverte. Les applis Android et Windows les enregistrent en fichiers.',
+   wordsLbl:'Ce qui a été dit',wordsPh:'Tapez la phrase',label:'Étiqueter',section:'Passage',pitch:'Intonation',model:'Modèle',you:'Vous',loud:'Intensité',dbStress:'dB · accent',slow:'Ralenti ×0,5',compare:'Comparer à un modèle',again:'Refaire un essai',tabRec:'Enregistrer',tabAn:'Analyser',
+   sound:'Son',eq:'Égaliseur',lowcut:'Coupe-bas',nf:'Filtre anti-bruit',reduce:'Réduction',gate:'Seuil',hearProc:'Écouter les prises avec ces réglages',format:'Format',applyProc:'Appliquer gain, égaliseur et filtre',drive:'Exporter vers Google Drive',save:'Enregistrer le fichier',
+   ready:'PRÊT',rec:'REC',off:'arrêt',none:'Aucun',noTakes:'Pas encore de prise. Enregistrez, ouvrez un fichier audio ou chargez l’exemple.',
+   micBlocked:'L’enregistrement a besoin du micro, que cette page d’aperçu ne peut pas utiliser. Installez l’appli Recording Lab (Android ou Windows) pour enregistrer avec le DJI Mic 2 ou le micro du téléphone. Ici, vous pouvez ouvrir un enregistrement ou charger l’exemple.',
+   micNone:'Aucun micro trouvé. Branchez le récepteur DJI Mic 2 et réessayez.',
+   noteWord:(l,d,f)=>`Mot le plus accentué : « ${l} » · ${d} dB au-dessus du reste${f?`, pic de hauteur ${f} Hz`:''}`,
+   noteSyl:(l,d,f)=>`Temps le plus fort : n° ${l} · ${d} dB au-dessus du reste${f?`, pic de hauteur ${f} Hz`:''}. Tapez la phrase pour étiqueter les mots.`,
+   estimated:'limites des mots estimées',known:'minutage des mots de l’exemple',syl:'temps repérés par l’intensité',
+   sameStress:'Accent sur le même mot',range:'Étendue de hauteur',rate:'Débit',yes:'oui',no:'non',wps:'mots/s',bps:'temps/s',
+   pickModel:'Choisissez une prise à comparer',noOther:'Enregistrez ou ouvrez une autre prise pour comparer.',
+   sizeEst:s=>`≈ ${s}`,lossless:'sans perte',zipNote:'Cette page enregistre WAV et FLAC dans un .zip ; les applis les enregistrent directement.',
+   saving:'Préparation du fichier…',saved:'Enregistré.',declined:'Enregistrement annulé.',uploading:'Envoi vers Google Drive…',uploaded:n=>`Envoyé sur Google Drive : ${n}.`,
+   driveMissing:'Google Drive n’est pas connecté. Ajoutez-le dans Paramètres claude.ai → Connecteurs, puis réessayez.',driveReauth:'Reconnectez Google Drive dans Paramètres claude.ai → Connecteurs.',driveApproval:'L’envoi demande votre accord. Claude le demande quand cette page est ouverte sur claude.ai.',driveUnavailable:'L’export Google Drive n’est pas disponible ici. Utilisez « Enregistrer le fichier ».',driveFail:'Google Drive n’a pas confirmé l’envoi. Vérifiez votre Drive avant de réessayer.',driveBig:'Ce fichier est trop lourd pour être envoyé depuis cette page. Utilisez « Enregistrer le fichier » ou le MP3.',
+   saveUnavailable:'L’enregistrement de fichiers n’est pas disponible ici. Utilisez Google Drive.',
+   deleted:n=>`${n} supprimée`,undo:'Annuler',decodeFail:'Ce fichier n’a pas pu être lu comme de l’audio. Essayez WAV, MP3 ou FLAC.',takeWord:'Prise',sampleName:'Phrase d’exemple',analysing:'Analyse…',stereo:'stéréo',keepApp:'Les prises restent sur cet appareil jusqu’à leur suppression.',driveAndroid:'Partager vers Google Drive',driveWin:'Enregistrer dans le dossier Google Drive',
+   savedTo:p=>`Enregistré : ${p}`,shareHint:'Choisissez Google Drive dans le menu de partage.',saveFail:'Le fichier n’a pas pu être enregistré. Vérifiez l’espace libre et réessayez.',cancelled:'Annulé.',float32:'32 bits flottant',oneBeat:'Un seul son repéré. Enregistrez une phrase complète pour voir où tombe l’accent.'}
+};
+const HOST = window.AndroidHost ? 'android' : window.electronHost ? 'win' : 'web';
+let lang = 'en';
+try { const l = localStorage.getItem('rlab-lang'); if (l === 'fr' || l === 'en') lang = l; } catch (e) {}
+const T = k => STR[lang][k] ?? STR.en[k] ?? k;
+const PRESET_NAMES = {en:{voice:'Voice',classroom:'Classroom',phone:'Phone',flat:'Flat'},fr:{voice:'Voix',classroom:'Salle',phone:'Téléphone',flat:'Neutre'}};
+const BAND_NAMES = {en:['Warmth','Mud','Presence','Air'],fr:['Chaleur','Boue','Présence','Air']};
+
+/* ---------- state ---------- */
+const S = { tab:'rec', takes:[], cur:null, set:JSON.parse(JSON.stringify(RLab.DEFAULTS)), procOn:true,
+  fmt:'flac', bits:24, kbps:192, applyProc:true, rec:null, cmp:'', words:{}, secStart:0 };
+let takeNo = 1;
+const probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
+const css = n => { if (n.startsWith('--font')) return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); probe.style.color = `var(${n})`; return getComputedStyle(probe).color; };
+const fmtT = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return String(m).padStart(2, '0') + ':' + r.toFixed(2).padStart(5, '0'); };
+const fmtDb = v => (v >= 0 ? '+' : '') + v.toFixed(1) + ' dB';
+const dec = v => lang === 'fr' ? String(v).replace('.', ',') : String(v);
+const cur = () => S.takes.find(t => t.id === S.cur) || null;
+const mono = t => { if (t.chs.length === 1) return t.chs[0]; const a = t.chs[0], b = t.chs[1], m = new Float32Array(a.length); for (let i = 0; i < a.length; i++) m[i] = (a[i] + b[i]) / 2; return m; };
+const dur = t => t.chs[0].length / t.sr;
+
+/* ---------- i18n ---------- */
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = T(e.dataset.i18n); });
+  $('words').placeholder = T('wordsPh');
+  if (HOST !== 'web') { document.querySelector('[data-i18n=keepNote]').textContent = T('keepApp'); document.querySelector('#driveBtn [data-i18n=drive]').textContent = T(HOST === 'android' ? 'driveAndroid' : 'driveWin'); }
+  $('lang-en').setAttribute('aria-pressed', lang === 'en'); $('lang-fr').setAttribute('aria-pressed', lang === 'fr');
+  document.title = lang === 'fr' ? 'Recording Lab · Enregistreur' : 'Recording Lab';
+  buildPresets(); buildBands(); renderAll();
+}
+['en', 'fr'].forEach(l => $('lang-' + l).onclick = () => { lang = l; try { localStorage.setItem('rlab-lang', l); } catch (e) {} applyLang(); });
+
+/* ---------- meter ---------- */
+const meter = $('meter'); for (let i = 0; i < 24; i++) meter.appendChild(document.createElement('i'));
+function setMeter(db) {
+  const n = db <= -60 ? 0 : Math.round((db + 60) / 60 * 24);
+  [...meter.children].forEach((e, i) => { e.className = i < n ? (i >= 20 ? 'pk' : 'on') : ''; });
+}
+
+/* ---------- canvases ---------- */
+function fit(c) { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; c.width = Math.max(1, r.width * d); c.height = Math.max(1, r.height * d); const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return [g, r.width, r.height]; }
+const live = [];
+function drawWave() {
+  const [g, W, H] = fit($('wave')); g.clearRect(0, 0, W, H);
+  const ink = css('--ink'), mut = css('--mut'), hi = css('--hi');
+  const n = Math.max(20, Math.floor(W / 4)), bw = W / n;
+  if (S.rec) {
+    const arr = live.slice(-n);
+    arr.forEach((v, i) => { const h = Math.max(2, v * (H - 2)); g.fillStyle = i >= arr.length - 3 ? hi : ink; g.fillRect(i * bw + .5, (H - h) / 2, bw - 1.5, h); });
+    return;
+  }
+  const t = cur(); if (!t) { g.fillStyle = mut; g.fillRect(0, H / 2 - 1, W, 2); return; }
+  if (!t.env || t.env.length !== n) {
+    const m = mono(t), st = m.length / n, e = new Float32Array(n); let mx = 1e-6;
+    for (let i = 0; i < n; i++) { let p = 0; for (let j = Math.floor(i * st); j < Math.floor((i + 1) * st); j++) { const a = Math.abs(m[j]); if (a > p) p = a; } e[i] = p; if (p > mx) mx = p; }
+    t.env = Array.from(e, v => v / mx);
+  }
+  const pos = player.take === t ? player.pos() / dur(t) : -1;
+  t.env.forEach((v, i) => { const h = Math.max(2, v * (H - 2)); g.fillStyle = pos >= 0 && i / n > pos ? mut : ink; g.fillRect(i * bw + .5, (H - h) / 2, Math.max(1, bw - 1.5), h); });
+  if (pos >= 0) { g.fillStyle = hi; g.fillRect(pos * W - 1, 0, 3, H); }
+}
+
+/* ---------- playback ---------- */
+const audio = new Audio(); audio.preservesPitch = true; audio.mozPreservesPitch = true;
+let actx = null, an = null, srcNode = null;
+const player = { take: null, url: null, pos: () => audio.currentTime || 0 };
+function ensureCtx() { if (!actx) { const C = window.AudioContext || window.webkitAudioContext; actx = new C(); an = actx.createAnalyser(); an.fftSize = 2048; } if (actx.state === 'suspended') actx.resume(); return actx; }
+async function processed(t) {
+  const key = JSON.stringify(S.set);
+  if (t.procKey === key && t.proc) return t.proc;
+  t.proc = await RLab.render(t.chs.map(c => c.slice()), t.sr, S.set); t.procKey = key; return t.proc;
+}
+async function play(t, rate) {
+  if (!t) return;
+  if (player.take === t && !audio.paused && (rate || 1) === audio.playbackRate) { audio.pause(); return; }
+  try {
+    ensureCtx();
+    if (!srcNode) { srcNode = actx.createMediaElementSource(audio); srcNode.connect(an); an.connect(actx.destination); }
+  } catch (e) {}
+  const src = S.procOn ? await processed(t) : { chs: t.chs, sr: t.sr };
+  if (player.url) URL.revokeObjectURL(player.url);
+  player.url = URL.createObjectURL(new Blob([RLab.encodeWav(src.chs.slice(0, 2), src.sr, 16)], { type: 'audio/wav' }));
+  player.take = t; audio.src = player.url; audio.playbackRate = rate || 1;
+  try { await audio.play(); } catch (e) { toast(e.message || 'Playback blocked'); }
+}
+audio.onplay = audio.onpause = audio.onended = () => { syncPlay(); };
+function syncPlay() {
+  const on = !audio.paused && !audio.ended;
+  $('playLbl').textContent = on ? T('pause') : T('play');
+  $('playIcon').setAttribute('d', on ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l13 8-13 8z');
+  if (on) loop();
+}
+const buf = new Float32Array(2048);
+function level() { if (!an) return -90; an.getFloatTimeDomainData(buf); let s = 0, p = 0; for (const v of buf) { s += v * v; p = Math.max(p, Math.abs(v)); } return { rms: Math.sqrt(s / buf.length), db: 20 * Math.log10(p + 1e-9) }; }
+function loop() {
+  const playing = !audio.paused && !audio.ended;
+  if (!playing && !S.rec) { setMeter(-90); drawWave(); drawPitch(); timer(); return; }
+  const l = level();
+  if (l && l.db !== undefined) setMeter(l.db);
+  if (S.rec) { live.push(Math.min(1, l.rms * 5)); }
+  drawWave(); if (S.tab === 'an') drawPitch(); timer();
+  requestAnimationFrame(loop);
+}
+function timer() {
+  const t = cur();
+  $('timer').textContent = S.rec ? fmtT((performance.now() - S.rec.t0) / 1000) : (t ? fmtT(player.take === t && !audio.paused ? audio.currentTime : dur(t)) : '00:00.00');
+}
+$('playBtn').onclick = () => play(cur());
+$('waveBox').onclick = e => { const t = cur(); if (!t || player.take !== t) return; const r = e.currentTarget.getBoundingClientRect(); audio.currentTime = (e.clientX - r.left) / r.width * dur(t); drawWave(); };
+
+/* ---------- recording ---------- */
+async function listDevices() {
+  try {
+    const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    const sel = $('devSel'), keep = sel.value; sel.innerHTML = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = T('devDefault'); sel.appendChild(o0);
+    ds.forEach(d => { if (!d.deviceId || d.deviceId === 'default') return; const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || 'Microphone'; sel.appendChild(o); });
+    const dji = ds.find(d => /dji/i.test(d.label));
+    sel.value = keep || (dji ? dji.deviceId : '');
+  } catch (e) {}
+}
+async function startRec() {
+  $('micNote').hidden = true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return micFail('micBlocked');
+  let stream;
+  try {
+    const id = $('devSel').value;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: id ? { exact: id } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } });
+  } catch (e) { return micFail(e && e.name === 'NotFoundError' ? 'micNone' : 'micBlocked'); }
+  listDevices();
+  const ctx = ensureCtx(); audio.pause();
+  const src = ctx.createMediaStreamSource(stream);
+  const nc = Math.min(2, (stream.getAudioTracks()[0].getSettings().channelCount) || 1);
+  const sp = ctx.createScriptProcessor(4096, nc, nc), chunks = [...Array(nc)].map(() => []);
+  sp.onaudioprocess = e => { for (let c = 0; c < nc; c++) chunks[c].push(new Float32Array(e.inputBuffer.getChannelData(c))); };
+  const mute = ctx.createGain(); mute.gain.value = 0;
+  src.connect(sp); sp.connect(mute); mute.connect(ctx.destination);
+  const lan = ctx.createAnalyser(); lan.fftSize = 2048; src.connect(lan);
+  S.rec = { stream, src, sp, chunks, nc, sr: ctx.sampleRate, t0: performance.now(), prevAn: an }; an = lan;
+  live.length = 0; flipCard(); renderRecUI(); loop();
+  if (HOST === 'android') try { AndroidHost.keepAwake(true); } catch (e) {}
+}
+function stopRec() {
+  const r = S.rec; if (!r) return;
+  r.sp.disconnect(); r.src.disconnect(); r.stream.getTracks().forEach(t => t.stop()); an = r.prevAn;
+  const chs = r.chunks.map(list => { const n = list.reduce((s, a) => s + a.length, 0), out = new Float32Array(n); let o = 0; list.forEach(a => { out.set(a, o); o += a.length; }); return out; });
+  S.rec = null; flipCard();
+  if (HOST === 'android') try { AndroidHost.keepAwake(false); } catch (e) {}
+  if (chs[0].length > r.sr * 0.3) addTake({ name: `${T('takeWord')} ${String(takeNo).padStart(2, '0')}`, chs, sr: r.sr });
+  renderAll();
+}
+function micFail(k) { const n = $('micNote'); n.textContent = T(k); n.hidden = false; }
+function flipCard() { const t = $('tape'); t.classList.remove('flip'); void t.offsetWidth; t.classList.add('flip'); setTimeout(() => t.classList.remove('flip'), 520); }
+$('recBtn').onclick = () => S.rec ? stopRec() : startRec();
+
+/* ---------- takes ---------- */
+function addTake(o) {
+  const t = Object.assign({ id: 'k' + Date.now() + Math.random().toString(36).slice(2, 6), date: new Date(), words: null }, o);
+  takeNo++; S.takes.unshift(t); S.cur = t.id; store.put(t); return t;
+}
+/* Takes survive restarts in the apps (IndexedDB inside the app's own storage). */
+const store = (() => {
+  if (HOST === 'web' || !window.indexedDB) return { put() {}, del() {}, all: async () => [] };
+  const db = new Promise((res, rej) => { const r = indexedDB.open('recording-lab', 1); r.onupgradeneeded = () => r.result.createObjectStore('takes', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const tx = async (mode, fn) => { const d = await db; return new Promise((res, rej) => { const t = d.transaction('takes', mode); const q = fn(t.objectStore('takes')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
+  return {
+    put(t) { if (t.sample) return; tx('readwrite', s => s.put({ id: t.id, name: t.name, date: t.date.getTime(), sr: t.sr, chs: t.chs.map(c => c.buffer.slice(c.byteOffset, c.byteOffset + c.byteLength)) })).catch(() => {}); },
+    del(t) { tx('readwrite', s => s.delete(t.id)).catch(() => {}); },
+    all: () => tx('readonly', s => s.getAll()).then(r => (r || []).map(o => ({ id: o.id, name: o.name, date: new Date(o.date), sr: o.sr, chs: o.chs.map(b => new Float32Array(b)), words: null }))).catch(() => []),
+  };
+})();
+$('openBtn').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const ab = await f.arrayBuffer();
+    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const b = await new C(1, 1, 44100).decodeAudioData(ab);
+    const chs = []; for (let i = 0; i < Math.min(2, b.numberOfChannels); i++) chs.push(b.getChannelData(i).slice());
+    addTake({ name: f.name.replace(/\.[^.]+$/, '').slice(0, 60), chs, sr: b.sampleRate }); renderAll();
+  } catch (err) { toast(T('decodeFail')); }
+};
+let sampleData = null;
+async function loadSample(select) {
+  try {
+    if (!sampleData) {
+      const r = await fetch('sample.wav'); const ab = await r.arrayBuffer();
+      const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const b = await new C(1, 1, 22050).decodeAudioData(ab);
+      sampleData = { chs: [b.getChannelData(0).slice()], sr: b.sampleRate };
+    }
+    if (S.takes.some(t => t.sample)) { if (select) { S.cur = S.takes.find(t => t.sample).id; renderAll(); } return; }
+    const words = JSON.parse(document.getElementById('sampleWords').textContent);
+    const t = { id: 'sample', name: T('sampleName'), date: new Date(), chs: sampleData.chs, sr: sampleData.sr, sample: true, words, text: 'I never said she stole my money.' };
+    S.takes.push(t); if (select || !S.cur) S.cur = t.id; renderAll();
+  } catch (e) {}
+}
+$('sampleBtn').onclick = () => loadSample(true);
+function renderTakes() {
+  const box = $('takesBox'); $('takeCount').textContent = S.takes.length ? String(S.takes.length) : '';
+  $('takeActs').hidden = !S.takes.length;
+  if (!S.takes.length) { box.innerHTML = ''; const d = document.createElement('div'); d.className = 'empty'; d.textContent = T('noTakes'); box.appendChild(d); return; }
+  const loc = lang === 'fr' ? 'fr-FR' : 'en-GB';
+  box.innerHTML = `<table class="takes"><thead><tr><th>${lang === 'fr' ? 'NOM' : 'NAME'}</th><th style="text-align:right">${lang === 'fr' ? 'DURÉE' : 'LENGTH'}</th><th style="text-align:right">${lang === 'fr' ? 'HEURE' : 'TIME'}</th></tr></thead><tbody></tbody></table>`;
+  const tb = box.querySelector('tbody');
+  S.takes.forEach(t => {
+    const tr = document.createElement('tr'); tr.dataset.id = t.id; if (t.id === S.cur) tr.className = 'cur';
+    const a = document.createElement('td'), btn = document.createElement('button'); btn.textContent = t.sample ? T('sampleName') : t.name; btn.setAttribute('aria-current', t.id === S.cur); a.appendChild(btn);
+    const b = document.createElement('td'); b.className = 'n'; b.textContent = fmtT(dur(t)).slice(0, 5);
+    const c = document.createElement('td'); c.className = 'n'; c.textContent = t.date.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+    tr.append(a, b, c); tr.onclick = () => { S.cur = t.id; renderAll(); };
+    tb.appendChild(tr);
+  });
+}
+$('delBtn').onclick = () => {
+  const t = cur(); if (!t) return; const i = S.takes.indexOf(t);
+  S.takes.splice(i, 1); S.cur = S.takes[0] ? S.takes[0].id : null; if (player.take === t) audio.pause(); store.del(t); renderAll();
+  toast(T('deleted')(t.sample ? T('sampleName') : t.name), () => { S.takes.splice(i, 0, t); S.cur = t.id; store.put(t); renderAll(); });
+};
+$('anBtn').onclick = () => setTab('an');
+
+function renderRecUI() {
+  const t = cur();
+  $('badge').textContent = S.rec ? T('rec') : T('ready'); $('badge').className = 'badge' + (S.rec ? ' on' : '');
+  $('tapeName').textContent = S.rec ? `${T('takeWord')} ${String(takeNo).padStart(2, '0')}` : t ? (t.sample ? T('sampleName') : t.name) : `${T('takeWord')} ${String(takeNo).padStart(2, '0')}`;
+  const sr = S.rec ? S.rec.sr : t ? t.sr : 48000, nc = S.rec ? S.rec.nc : t ? t.chs.length : 2;
+  $('fmtLine').textContent = `${dec(+(sr / 1000).toFixed(sr % 1000 ? 2 : 0))} kHz · ${nc === 1 ? 'mono' : T('stereo')} · ${S.fmt.toUpperCase()} ${S.fmt === 'mp3' ? S.kbps + ' kbps' : S.bits === 32 ? T('float32') : S.bits + '-bit'}`;
+  $('recLbl').textContent = S.rec ? T('stop') : T('start');
+  const rb = $('recBtn'); rb.className = 'btn pri' + (S.rec ? ' live' : '');
+  $('recDot').style.cssText = S.rec ? 'width:14px;height:14px;background:var(--onhi)' : 'width:16px;height:16px;border-radius:50%;background:var(--hi)';
+  $('qGain').textContent = (S.set.gainDb >= 0 ? '+' : '') + S.set.gainDb + ' dB';
+  $('qEq').textContent = PRESET_NAMES[lang][S.set.preset] || (lang === 'fr' ? 'Perso' : 'Custom');
+  $('qNoise').textContent = S.set.noise ? Math.round(S.set.noise * 100) + '%' : T('off');
+  timer(); drawWave(); syncPlay();
+}
+
+/* ---------- sound sheet ---------- */
+let lastFocus = null;
+function openSheet(id, focusSel) {
+  lastFocus = document.activeElement; $('veil').hidden = false; $(id).hidden = false;
+  const f = focusSel ? $(id).querySelector(focusSel) : $(id).querySelector('button,input');
+  (f || $(id)).focus(); if (focusSel) f.scrollIntoView({ block: 'nearest' });
+  if (id === 'sound') drawEq(); if (id === 'exp') renderExport();
+}
+function closeSheets() { ['sound', 'exp'].forEach(i => $(i).hidden = true); $('veil').hidden = true; if (lastFocus) lastFocus.focus(); }
+document.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => openSheet('sound', { gain: '#gainR', eq: '#presets button', noise: '#nrR' }[b.dataset.sheet]));
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets);
+$('veil').onclick = closeSheets;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('veil').hidden) closeSheets(); });
+function buildPresets() {
+  const p = $('presets'); p.innerHTML = '';
+  Object.keys(RLab.EQ_PRESETS).forEach(k => { const b = document.createElement('button'); b.textContent = PRESET_NAMES[lang][k]; b.setAttribute('aria-pressed', S.set.preset === k); b.onclick = () => { Object.assign(S.set, { preset: k, lowcut: RLab.EQ_PRESETS[k].lowcut, gains: RLab.EQ_PRESETS[k].gains.slice() }); syncSound(); }; p.appendChild(b); });
+}
+function buildBands() {
+  const box = $('bandRows'); box.innerHTML = '';
+  RLab.EQ_BANDS.forEach((b, i) => {
+    const row = document.createElement('div'); row.className = 'sl';
+    const f = b.f >= 1000 ? b.f / 1000 + 'k' : b.f;
+    row.innerHTML = `<label for="bd${i}">${BAND_NAMES[lang][i]} <span class="m small">${f}</span></label><input id="bd${i}" type="range" min="-12" max="12" step="0.5"><output id="bo${i}"></output>`;
+    box.appendChild(row);
+    row.querySelector('input').oninput = e => { S.set.gains[i] = +e.target.value; S.set.preset = 'custom'; syncSound(); };
+  });
+  syncSound(true);
+}
+function syncSound(quiet) {
+  $('gainR').value = S.set.gainDb; $('gainO').textContent = fmtDb(S.set.gainDb);
+  $('lcR').value = S.set.lowcut; $('lcO').textContent = S.set.lowcut ? S.set.lowcut + ' Hz' : T('off');
+  S.set.gains.forEach((g, i) => { const r = $('bd' + i); if (r) { r.value = g; $('bo' + i).textContent = fmtDb(g); } });
+  $('nrR').value = S.set.noise; $('nrO').textContent = S.set.noise ? Math.round(S.set.noise * 100) + '%' : T('off');
+  $('gtR').value = S.set.gate; $('gtO').textContent = S.set.gate + ' dB';
+  [...$('presets').children].forEach((b, i) => b.setAttribute('aria-pressed', Object.keys(RLab.EQ_PRESETS)[i] === S.set.preset));
+  if (!quiet) { drawEq(); renderRecUI(); if (!audio.paused && player.take) { const t = player.take, at = audio.currentTime; audio.pause(); play(t).then(() => { audio.currentTime = at; }); } }
+}
+$('gainR').oninput = e => { S.set.gainDb = +e.target.value; syncSound(); };
+$('lcR').oninput = e => { S.set.lowcut = +e.target.value; S.set.preset = 'custom'; syncSound(); };
+$('nrR').oninput = e => { S.set.noise = +e.target.value; syncSound(); };
+$('gtR').oninput = e => { S.set.gate = +e.target.value; syncSound(); };
+$('procOn').onchange = e => { S.procOn = e.target.checked; };
+function eqResp(f) {
+  let g = 0;
+  if (S.set.lowcut > 0 && f < S.set.lowcut) g += -12 * Math.log2(S.set.lowcut / f);
+  RLab.EQ_BANDS.forEach((b, i) => { g += S.set.gains[i] * Math.exp(-(Math.log2(f / b.f) ** 2) / (2 * (0.7 / b.q) ** 2)); });
+  return Math.max(-12, Math.min(12, g));
+}
+function drawEq() {
+  if ($('sound').hidden) return;
+  const [g, W, H] = fit($('eqc')); const ink = css('--ink'), mut = css('--mut'), surf = css('--surf'), hi = css('--hi');
+  g.clearRect(0, 0, W, H); g.strokeStyle = surf; g.lineWidth = 1;
+  [100, 1000, 10000].forEach(f => { const x = Math.log10(f / 20) / 3 * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); });
+  g.setLineDash([4, 4]); g.strokeStyle = mut; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = ink; g.lineWidth = 2.5; g.beginPath();
+  for (let i = 0; i <= 160; i++) { const f = 20 * 1000 ** (i / 160), y = H / 2 - eqResp(f) / 12 * (H / 2 - 8); i ? g.lineTo(i / 160 * W, y) : g.moveTo(0, y); }
+  g.stroke();
+  RLab.EQ_BANDS.forEach(b => { const x = Math.log10(b.f / 20) / 3 * W, y = H / 2 - eqResp(b.f) / 12 * (H / 2 - 8); g.fillStyle = css('--bg'); g.strokeStyle = ink; g.lineWidth = 2; g.fillRect(x - 5, y - 5, 10, 10); g.strokeRect(x - 5, y - 5, 10, 10); });
+  g.fillStyle = mut; g.font = '11px ' + css('--font-num'); g.fillText('20 Hz', 4, 13); g.fillText('20 kHz', W - 46, 13);
+}
+
+/* ---------- export ---------- */
+function renderExport() {
+  const t = cur(); if (!t) return;
+  $('expH').textContent = `${T('export')} · ${t.sample ? T('sampleName') : t.name}`;
+  [...$('fmtSeg').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.f === S.fmt));
+  const q = $('qSeg'); q.innerHTML = '';
+  if (S.fmt === 'flac' && S.bits === 32) S.bits = 24;
+  const opts = S.fmt === 'mp3' ? [128, 192, 320].map(v => [v, v + ' kbps']) : (S.fmt === 'wav' ? [16, 24, 32] : [16, 24]).map(v => [v, v === 32 ? T('float32') : v + '-bit']);
+  opts.forEach(([v, l]) => { const b = document.createElement('button'); b.textContent = l; const on = S.fmt === 'mp3' ? S.kbps === v : S.bits === v; b.setAttribute('aria-pressed', on); b.onclick = () => { if (S.fmt === 'mp3') S.kbps = v; else S.bits = v; renderExport(); }; q.appendChild(b); });
+  const secs = dur(t), nc = Math.min(2, t.chs.length);
+  const bytes = S.fmt === 'mp3' ? secs * S.kbps * 125 : secs * t.sr * nc * S.bits / 8 * (S.fmt === 'flac' ? 0.6 : 1);
+  const size = bytes > 1e6 ? dec((bytes / 1e6).toFixed(1)) + ' MB' : Math.round(bytes / 1e3) + ' kB';
+  $('expInfo').textContent = `${S.fmt.toUpperCase()} · ${S.fmt === 'mp3' ? S.kbps + ' kbps' : T('lossless') + ' · ' + (S.bits === 32 ? T('float32') : S.bits + '-bit')} · ${dec(+(t.sr / 1000).toFixed(2))} kHz · ${T('sizeEst')(size)}${S.fmt !== 'mp3' && HOST === 'web' ? ' · ' + T('zipNote') : ''}`;
+  $('applyProc').checked = S.applyProc;
+  renderRecUI();
+}
+$('expBtn').onclick = () => { if (cur()) openSheet('exp'); };
+[...$('fmtSeg').children].forEach(b => b.onclick = () => { S.fmt = b.dataset.f; renderExport(); });
+$('applyProc').onchange = e => { S.applyProc = e.target.checked; };
+let lame = null;
+function loadLame() { return lame || (lame = new Promise((res, rej) => { if (window.lamejs) return res(); const s = document.createElement('script'); s.src = 'lame.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); })); }
+async function buildFile() {
+  const t = cur(); const src = S.applyProc ? await processed(t) : { chs: t.chs, sr: t.sr };
+  const chs = src.chs.slice(0, 2), base = (t.sample ? 'sample-sentence' : t.name).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'take';
+  if (S.fmt === 'mp3') { await loadLame(); let sr = src.sr, c = chs; if (![8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000].includes(sr)) { const r = await resample(c, sr, 48000); c = r.chs; sr = 48000; } return { name: base + '.mp3', mime: 'audio/mpeg', data: RLab.encodeMp3(c, sr, S.kbps) }; }
+  const data = S.fmt === 'wav' ? RLab.encodeWav(chs, src.sr, S.bits) : RLab.encodeFlac(chs, src.sr, S.bits);
+  return { name: base + '.' + S.fmt, mime: S.fmt === 'wav' ? 'audio/wav' : 'audio/flac', data };
+}
+async function resample(chs, sr, to) { const C = window.OfflineAudioContext; const ctx = new C(chs.length, Math.ceil(chs[0].length * to / sr), to); const b = ctx.createBuffer(chs.length, chs[0].length, sr); chs.forEach((c, i) => b.copyToChannel(c, i)); const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(); const r = await ctx.startRendering(); const o = []; for (let i = 0; i < r.numberOfChannels; i++) o.push(r.getChannelData(i)); return { chs: o, sr: to }; }
+function expMsg(k, arg) { const m = $('expMsg'); m.hidden = false; const v = T(k); m.textContent = typeof v === 'function' ? v(arg) : v; }
+const CRC32 = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
+function zip(name, data) {
+  let c = 0xFFFFFFFF; for (let i = 0; i < data.length; i++) c = CRC32[(c ^ data[i]) & 255] ^ (c >>> 8); c = (c ^ 0xFFFFFFFF) >>> 0;
+  const nm = new TextEncoder().encode(name), L = 30 + nm.length, C = 46 + nm.length, out = new Uint8Array(L + data.length + C + 22), dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint32(14, c, true); dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true); dv.setUint16(26, nm.length, true); out.set(nm, 30); out.set(data, L);
+  const o = L + data.length; dv.setUint32(o, 0x02014b50, true); dv.setUint16(o + 4, 20, true); dv.setUint16(o + 6, 20, true); dv.setUint32(o + 16, c, true); dv.setUint32(o + 20, data.length, true); dv.setUint32(o + 24, data.length, true); dv.setUint16(o + 28, nm.length, true); out.set(nm, o + 46);
+  const e = o + C; dv.setUint32(e, 0x06054b50, true); dv.setUint16(e + 8, 1, true); dv.setUint16(e + 10, 1, true); dv.setUint32(e + 12, C, true); dv.setUint32(e + 16, o, true);
+  return out;
+}
+let dl = null, mcp = null;
+/* App hosts. Android streams base64 chunks over the JS bridge; Windows gets bytes over IPC. */
+function hostWrite(f, action) {
+  if (HOST === 'android') {
+    const id = AndroidHost.begin(f.name, f.mime);
+    for (let i = 0; i < f.data.length; i += 3 * 262144) AndroidHost.append(id, b64(f.data.subarray(i, i + 3 * 262144)));
+    return Promise.resolve(AndroidHost.finish(id, action));
+  }
+  return window.electronHost.saveFile(f.name, f.data, action === 'drive');
+}
+async function hostExport(action) {
+  if (!cur()) return; expMsg('saving');
+  try {
+    const f = await buildFile();
+    const r = await hostWrite(f, action);
+    if (r === 'shared') expMsg('shareHint');
+    else if (r) expMsg('savedTo', r);
+    else expMsg('cancelled');
+  } catch (e) { expMsg('saveFail'); }
+}
+$('saveBtn').onclick = async () => {
+  if (HOST !== 'web') return hostExport('save');
+  if (!cur()) return; expMsg('saving');
+  try {
+    const f = await buildFile();
+    const d = await dl; if (!d) return expMsg('saveUnavailable');
+    const isZip = S.fmt !== 'mp3';
+    await d.save({ filename: isZip ? f.name + '.zip' : f.name, data: new Blob([isZip ? zip(f.name, f.data) : f.data]) });
+    expMsg('saved');
+  } catch (e) { expMsg(e && e.code === 'declined' ? 'declined' : 'saveUnavailable'); }
+};
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); }
+$('driveBtn').onclick = async () => {
+  if (HOST !== 'web') return hostExport('drive');
+  if (!cur()) return;
+  const m = await mcp; if (!m) return expMsg('driveUnavailable');
+  expMsg('uploading');
+  try {
+    const f = await buildFile();
+    let fileArgs = false; try { fileArgs = !!(await m.listTools()).fileArgs; } catch (e) {}
+    let content;
+    if (fileArgs && f.data.length <= 16 * 1048576) content = { $file: { data: f.data, name: f.name, type: f.mime } };
+    else if (f.data.length <= 700000) content = b64(f.data);
+    else return expMsg('driveBig');
+    await m.callTool('Google Drive', 'create_file', { title: f.name, base64Content: content, contentMimeType: f.mime, disableConversionToGoogleType: true });
+    expMsg('uploaded', f.name);
+  } catch (e) {
+    const c = e && e.code;
+    expMsg(c === 'server_not_connected' || c === 'not_in_manifest' ? 'driveMissing' : c === 'needs_reauth' ? 'driveReauth' : c === 'approval_required' ? 'driveApproval' : c === 'blocked_by_policy' || c === 'held_export' || c === 'capability_disabled' || c === 'not_granted' ? 'driveUnavailable' : 'driveFail');
+  }
+};
+
+/* ---------- analyse ---------- */
+function analysis(t) {
+  const D = dur(t), win = D > 15 ? 12 : D;
+  const start = D > 15 ? Math.min(S.secStart, D - win) : 0;
+  const key = start + '|' + (S.words[t.id] || '');
+  if (t.anKey === key) return t.an;
+  const m = mono(t), a = Math.floor(start * t.sr), b = Math.floor((start + win) * t.sr);
+  const A = RLab.analyse(m.subarray(a, b), t.sr);
+  const typed = S.words[t.id];
+  let words, mode;
+  if (t.words && !typed) { words = t.words; mode = 'known'; }
+  else if (typed) { words = typed.split(/\s+/).map(w => w.replace(/[^\p{L}\p{N}'’-]/gu, '')).filter(Boolean); mode = 'estimated'; }
+  else mode = 'syl';
+  const segs = RLab.segment(A, words);
+  t.an = { A, segs, mode, start, win }; t.anKey = key; return t.an;
+}
+function voicedRange(A) { const v = A.f0.filter(Boolean).sort((a, b) => a - b); if (!v.length) return [80, 200]; return [v[Math.floor(v.length * .05)], v[Math.floor(v.length * .95)]]; }
+function drawPitch() {
+  const t = cur(); const c = $('pitch'); const [g, W, H] = fit(c); g.clearRect(0, 0, W, H);
+  if (!t || S.tab !== 'an') return;
+  const { A, segs } = analysis(t); if (!segs.length) return;
+  const ink = css('--ink'), mut = css('--mut'), surf = css('--surf'), hi = css('--hi');
+  const t0 = segs[0].a, t1 = segs[segs.length - 1].b, span = Math.max(.1, t1 - t0);
+  const X = s => (s - t0) / span * (W - 16) + 8;
+  const m = S.cmp && S.takes.find(k => k.id === S.cmp);
+  const mA = m ? analysis(m) : null;
+  let [lo, hiF] = voicedRange(A); if (mA) { const r = voicedRange(mA.A); lo = Math.min(lo, r[0]); hiF = Math.max(hiF, r[1]); }
+  lo = Math.max(50, lo - 15); hiF = hiF + 15;
+  const Y = f => H - 14 - (Math.log(f) - Math.log(lo)) / (Math.log(hiF) - Math.log(lo)) * (H - 28);
+  const st = segs.find(s => s.stressed);
+  if (st) { g.fillStyle = hi; g.globalAlpha = .16; g.fillRect(X(st.a), 0, X(st.b) - X(st.a), H); g.globalAlpha = 1; }
+  g.strokeStyle = surf; g.lineWidth = 1; segs.slice(1).forEach(s => { g.beginPath(); g.moveTo(X(s.a), 0); g.lineTo(X(s.a), H); g.stroke(); });
+  g.fillStyle = mut; g.font = '11px ' + css('--font-num'); g.fillText(Math.round(hiF) + ' Hz', 6, 14); g.fillText(Math.round(lo) + ' Hz', 6, H - 4);
+  const line = (an, segsX, toX, col, w, dash) => {
+    g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.lineJoin = 'round'; g.beginPath(); let on = false;
+    an.f0.forEach((f, i) => { const s = i * an.hop; if (!f || s < segsX[0].a || s > segsX[segsX.length - 1].b) { on = false; return; } const x = toX(s), y = Y(f); on ? g.lineTo(x, y) : g.moveTo(x, y); on = true; });
+    g.stroke(); g.setLineDash([]);
+  };
+  if (mA && mA.segs.length) {
+    // you (current take) dashed over model (picked take), each stretched to the same span
+    const ms = mA.segs, m0 = ms[0].a, m1 = ms[ms.length - 1].b;
+    line(mA.A, ms, s => (s - m0) / (m1 - m0) * (W - 16) + 8, ink, 3.5);
+    line(A, segs, X, mut, 2.5, [6, 5]);
+  } else line(A, segs, X, ink, 3.5);
+  if (player.take === t && !audio.paused) { const p = audio.currentTime - analysis(t).start; if (p >= t0 && p <= t1) { g.fillStyle = hi; g.fillRect(X(p) - 1, 0, 3, H); } }
+}
+function rangeHz(A) { const r = voicedRange(A); return Math.round(r[1] - r[0]); }
+function renderAnalyse() {
+  const t = cur();
+  $('rangeRow').hidden = true;
+  if (!t) { $('anTitle').textContent = T('noTakes'); $('anSub').textContent = ''; $('bars').innerHTML = ''; $('wlab').innerHTML = ''; $('anNote').textContent = ''; $('cmpBox').innerHTML = ''; drawPitch(); return; }
+  const D = dur(t);
+  if (D > 15) { const r = $('secStart'); r.max = Math.max(0, Math.floor(D - 12)); r.value = Math.min(S.secStart, r.max); $('rangeRow').hidden = false; $('secLbl').textContent = fmtT(+r.value).slice(0, 5) + '–' + fmtT(+r.value + 12).slice(0, 5); }
+  const { segs, mode } = analysis(t);
+  const title = $('anTitle'); title.innerHTML = '';
+  const typed = S.words[t.id];
+  if (mode !== 'syl') {
+    const st = segs.find(s => s.stressed);
+    title.append('“');
+    segs.forEach((s, i) => { if (i) title.append(' '); if (s === st) { const u = document.createElement('u'); u.textContent = s.label; title.append(u); } else title.append(s.label); });
+    title.append(t.sample && !typed ? '.”' : '”');
+  } else title.textContent = t.sample ? T('sampleName') : t.name;
+  $('anSub').textContent = `${t.sample ? T('sampleName') : t.name} · ${fmtT(D).slice(0, 8)} · ${T(mode)}`;
+  $('words').value = typed || (t.sample ? '' : '');
+  const span = segs.length ? segs[segs.length - 1].b - segs[0].a : 1;
+  const dbs = segs.map(s => s.db), mn = Math.min(...dbs), mx = Math.max(...dbs);
+  const bars = $('bars'), wl = $('wlab'); bars.innerHTML = ''; wl.innerHTML = '';
+  segs.forEach(s => {
+    const w = (s.b - s.a) / span * 100;
+    const d = document.createElement('div'); d.style.width = w + '%'; if (s.stressed) d.className = 's';
+    const i = document.createElement('i'); i.style.height = (16 + (mx > mn ? (s.db - mn) / (mx - mn) : 1) * 70) + 'px'; d.appendChild(i);
+    d.title = `${s.label}: ${s.db.toFixed(1)} dB`; bars.appendChild(d);
+    const l = document.createElement('div'); l.style.width = w + '%'; l.textContent = s.label; if (s.stressed) l.className = 's'; wl.appendChild(l);
+  });
+  const st = segs.find(s => s.stressed);
+  if (st && segs.length > 1) {
+    const others = segs.filter(s => s !== st), avg = others.length ? others.reduce((a, s) => a + s.db, 0) / others.length : st.db;
+    const fn = T(mode === 'syl' ? 'noteSyl' : 'noteWord');
+    $('anNote').textContent = fn(st.label, dec((st.db - avg).toFixed(1)), st.f0 ? Math.round(st.f0) : 0);
+  } else $('anNote').textContent = T('oneBeat');
+  // compare
+  const sel = $('cmpSel'); sel.innerHTML = '';
+  const others = S.takes.filter(k => k.id !== t.id);
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = others.length ? T('pickModel') : T('noOther'); sel.appendChild(o0);
+  others.forEach(k => { const o = document.createElement('option'); o.value = k.id; o.textContent = k.sample ? T('sampleName') : k.name; sel.appendChild(o); });
+  if (!others.some(k => k.id === S.cmp)) S.cmp = '';
+  sel.value = S.cmp; sel.disabled = !others.length;
+  $('legend').hidden = !S.cmp;
+  const box = $('cmpBox'); box.innerHTML = '';
+  if (S.cmp) {
+    const m = S.takes.find(k => k.id === S.cmp), mA = analysis(m);
+    const ms = mA.segs.find(s => s.stressed), ys = st;
+    const same = ms && ys && (mA.mode !== 'syl' && analysis(t).mode !== 'syl' ? ms.label.toLowerCase() === ys.label.toLowerCase() : Math.abs(mA.segs.indexOf(ms) / mA.segs.length - segs.indexOf(ys) / segs.length) < .15);
+    const rate = an2 => { const s = an2.segs; return s.length / Math.max(.1, s[s.length - 1].b - s[0].a); };
+    const unit = mode === 'syl' ? T('bps') : T('wps');
+    const rows = [[T('sameStress'), same ? T('yes') : T('no')], [T('range'), `${rangeHz(mA.A)} / ${rangeHz(analysis(t).A)} Hz`], [T('rate'), `${dec(rate(mA).toFixed(1))} / ${dec(rate(analysis(t)).toFixed(1))} ${unit}`]];
+    const d = document.createElement('div'); d.className = 'cmp';
+    rows.forEach(([a, b]) => { const r = document.createElement('div'); const x = document.createElement('span'); x.textContent = a; const y = document.createElement('span'); y.className = 'm'; y.style.fontWeight = '700'; y.textContent = b; r.append(x, y); d.appendChild(r); });
+    const cap = document.createElement('div'); cap.className = 'small'; cap.style.padding = '6px 12px'; cap.textContent = `${T('model')} / ${T('you')}`; d.appendChild(cap);
+    box.appendChild(d);
+  }
+  requestAnimationFrame(drawPitch);
+}
+$('cmpSel').onchange = e => { S.cmp = e.target.value; renderAnalyse(); };
+$('wordsGo').onclick = () => { const t = cur(); if (!t) return; const v = $('words').value.trim(); if (v) S.words[t.id] = v; else delete S.words[t.id]; renderAnalyse(); };
+$('words').onkeydown = e => { if (e.key === 'Enter') $('wordsGo').click(); };
+$('secStart').oninput = e => { S.secStart = +e.target.value; renderAnalyse(); };
+$('anPlay').onclick = () => play(cur(), 1);
+$('anSlow').onclick = () => play(cur(), 0.5);
+$('againBtn').onclick = () => { const t = cur(); if (t) S.cmp = t.id; setTab('rec'); startRec(); };
+
+/* ---------- tabs & misc ---------- */
+function setTab(k) {
+  S.tab = k; $('p-rec').hidden = k !== 'rec'; $('p-an').hidden = k !== 'an';
+  $('t-rec').setAttribute('aria-selected', k === 'rec'); $('t-an').setAttribute('aria-selected', k === 'an');
+  window.scrollTo({ top: 0 }); renderAll();
+}
+$('t-rec').onclick = () => setTab('rec'); $('t-an').onclick = () => setTab('an');
+$('t-rec').onkeydown = $('t-an').onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = S.tab === 'rec' ? 'an' : 'rec'; setTab(n); $('t-' + n).focus(); } };
+let toastT = 0;
+function toast(msg, undo) {
+  const el = $('toast'); el.innerHTML = ''; const s = document.createElement('span'); s.textContent = msg; el.appendChild(s);
+  if (undo) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = T('undo'); b.onclick = () => { undo(); el.hidden = true; }; el.appendChild(b); }
+  el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 5000);
+}
+window.RLabBack = () => {
+  if (!$('veil').hidden) { closeSheets(); return true; }
+  if (S.tab === 'an') { setTab('rec'); return true; }
+  return false;
+};
+function renderAll() { renderRecUI(); renderTakes(); if (S.tab === 'an') renderAnalyse(); }
+new ResizeObserver(() => { drawWave(); drawPitch(); drawEq(); }).observe(document.body);
+const redraw = () => { drawWave(); drawPitch(); drawEq(); };
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+applyLang();
+store.all().then(list => {
+  list.sort((a, b) => b.date - a.date);
+  if (list.length) { S.takes.push(...list); S.cur = list[0].id; takeNo = list.length + 1; }
+  loadSample(!list.length);
+});
+if (HOST !== 'web') listDevices();
+if (window.claude && claude.use) { dl = claude.use('downloads').catch(() => null); mcp = claude.use('mcp').catch(() => null); }
+else { dl = Promise.resolve(null); mcp = Promise.resolve(null); }
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', listDevices);
+}
+</script>
+
+</body>
+</html>

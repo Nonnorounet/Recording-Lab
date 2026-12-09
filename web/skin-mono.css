@@ -1,0 +1,18 @@
+/* Recording Lab skin: Mono UI. Swap this one file for an Emerald skin later.
+   The page reads only these variables. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#d9dadc,#0c0c0d);
+  --ink:light-dark(#0c0c0d,#d9dadc);
+  --mut:light-dark(#47484a,#a2a4a7);
+  --surf:light-dark(#c8c9cc,#1e1f21);
+  --hi:light-dark(#8f1707,#a34134);
+  --onhi:#f3ece8;
+  --font-ui:'Space Grotesk',system-ui,sans-serif;
+  --font-num:'JetBrains Mono',ui-monospace,monospace;
+  --radius:0px;
+  --line:2px;
+  --shadow-btn:4px 4px 0 var(--mut);
+  --shadow-panel:6px 6px 0 var(--ink);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}

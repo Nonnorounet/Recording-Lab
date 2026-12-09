@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.nonnorounet.recordinglab'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.nonnorounet.recordinglab'
+        minSdk 29
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+        versionName System.getenv('VERSION_NAME') ?: '0.1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Signed with the debug key so the APK installs straight from GitHub.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // The page lives in /web at the repo root; ship it as assets/web.
+    sourceSets {
+        main.assets.srcDirs += ['../build-assets']
+    }
+}
+
+tasks.register('copyWeb', Copy) {
+    from "$rootDir/../web"
+    into "$rootDir/build-assets/web"
+}
+preBuild.dependsOn copyWeb
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.core:core:1.13.1'
+}
