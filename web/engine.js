@@ -3,6 +3,8 @@
    API (global RLab):
      analyse(mono, sr, opts)            -> {hop, db[], f0[], dur}
      segment(an, words?)                -> [{label, a, b, db, f0, dur, score, stressed}]
+     contour(an, a, b)                  -> {t[], f[], w[]} continuous pitch (gaps bridged, smoothed) + loudness weight 0..1
+     movement(ct, a, b)                 -> semitones from the start to the end of [a, b] on a contour
      render(chs, sr, settings)          -> Promise<{chs, sr}>  gain, EQ, noise filter
      encodeWav(chs, sr, bits)           -> Uint8Array (16, 24 or 32 = float)
      encodeFlac(chs, sr, bits)          -> Uint8Array
@@ -206,6 +208,32 @@
     return segs;
   }
 
+  /* One continuous intonation line from a to b: unvoiced gaps are bridged in the log domain
+     (speakers hear a melody through consonants), then smoothed; w is loudness 0..1 for line weight. */
+  function contour(an, a, b) {
+    const hop = an.hop, i0 = Math.max(0, Math.floor(a / hop)), i1 = Math.min(an.f0.length - 1, Math.ceil(b / hop));
+    const n = i1 - i0 + 1; if (n < 2) return { t: [], f: [], w: [] };
+    const lf = new Array(n).fill(NaN);
+    for (let i = 0; i < n; i++) if (an.f0[i0 + i]) lf[i] = Math.log(an.f0[i0 + i]);
+    const idx = []; lf.forEach((v, i) => { if (!isNaN(v)) idx.push(i); });
+    if (!idx.length) return { t: [], f: [], w: [] };
+    for (let i = 0; i < idx[0]; i++) lf[i] = lf[idx[0]];
+    for (let i = idx[idx.length - 1] + 1; i < n; i++) lf[i] = lf[idx[idx.length - 1]];
+    for (let k = 0; k < idx.length - 1; k++) {
+      const p = idx[k], q = idx[k + 1];
+      for (let i = p + 1; i < q; i++) lf[i] = lf[p] + (lf[q] - lf[p]) * (i - p) / (q - p);
+    }
+    const sf = smooth(lf, 4).map(Math.exp);
+    const floor = an.peakDb - 30;
+    const w = smooth(an.db.slice(i0, i1 + 1).map(d => Math.max(0, Math.min(1, (d - floor) / 30))), 3);
+    return { t: sf.map((_, i) => (i0 + i) * hop), f: sf, w };
+  }
+  function movement(ct, a, b) {
+    let fa = 0, fb = 0;
+    for (let i = 0; i < ct.t.length; i++) { if (!fa && ct.t[i] >= a + (b - a) * 0.15) fa = ct.f[i]; if (ct.t[i] <= b - (b - a) * 0.15) fb = ct.f[i]; }
+    return fa && fb ? 12 * Math.log2(fb / fa) : 0;
+  }
+
   /* ---------- processing ---------- */
   async function render(chs, sr, st) {
     st = Object.assign({}, DEFAULTS, st || {});
@@ -404,7 +432,7 @@
     return out;
   }
 
-  const api = { analyse, segment, render, denoise, encodeWav, encodeFlac, encodeMp3, EQ_BANDS, EQ_PRESETS, DEFAULTS };
+  const api = { analyse, segment, contour, movement, render, denoise, encodeWav, encodeFlac, encodeMp3, EQ_BANDS, EQ_PRESETS, DEFAULTS };
   root.RLab = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -168,7 +168,7 @@ table.takes{width:100%;border-collapse:collapse;border:var(--line) solid var(--i
   <div class="m small" id="anSub"></div>
   <div class="field"><label class="sr" for="words" data-i18n="wordsLbl">What was said</label><input id="words" placeholder="Type what was said to label the words"><button class="btn" id="wordsGo" data-i18n="label">Label</button></div>
   <div class="range" id="rangeRow" hidden><span data-i18n="section">Section</span><input type="range" id="secStart" min="0" max="1" step="0.5" value="0"><span class="m" id="secLbl"></span></div>
-  <div class="lbl"><span data-i18n="pitch">Intonation</span><span class="m">Hz</span></div>
+  <div class="lbl"><span data-i18n="pitch">Intonation</span><span class="m" data-i18n="pitchKey">Hz · thicker = louder</span></div>
   <div class="chart"><canvas id="pitch" role="img" aria-label="Pitch contour"></canvas></div>
   <div class="legend" id="legend" hidden><span><i style="width:22px;height:4px;background:var(--ink)"></i><span data-i18n="model">Model</span></span><span><i style="width:22px;border-top:3px dashed var(--mut)"></i><span data-i18n="you">You</span></span></div>
   <div class="lbl"><span data-i18n="loud">Loudness</span><span class="m" data-i18n="dbStress">dB · stress</span></div>
@@ -270,7 +270,7 @@ const STR = {
    driveMissing:'Google Drive isn’t connected. Add it in claude.ai Settings → Connectors, then try again.',driveReauth:'Reconnect Google Drive in claude.ai Settings → Connectors.',driveApproval:'Uploading needs your approval. Claude asks for it when this page is open on claude.ai.',driveUnavailable:'Google Drive export isn’t available here. Use Save file instead.',driveFail:'Google Drive didn’t confirm the upload. Check your Drive before trying again.',driveBig:'This file is too large to send from this page. Use Save file, or MP3.',
    saveUnavailable:'Saving files isn’t available in this view. Use Google Drive instead.',
    deleted:n=>`${n} deleted`,undo:'Undo',decodeFail:'That file couldn’t be read as audio. Try WAV, MP3 or FLAC.',takeWord:'Take',sampleName:'Sample sentence',analysing:'Analysing…',stereo:'stereo',keepApp:'Takes are kept on this device until you delete them.',driveAndroid:'Share to Google Drive',driveWin:'Save to Google Drive folder',
-   savedTo:p=>`Saved: ${p}`,shareHint:'Pick Google Drive in the share menu.',saveFail:'The file couldn’t be saved. Check free space and try again.',cancelled:'Cancelled.',float32:'32-bit float',oneBeat:'Only one sound found. Record a full sentence to see where the stress falls.'},
+   savedTo:p=>`Saved: ${p}`,shareHint:'Pick Google Drive in the share menu.',saveFail:'The file couldn’t be saved. Check free space and try again.',cancelled:'Cancelled.',float32:'32-bit float',pitchKey:'Hz · thicker = louder',endRise:n=>`Ends rising (+${n} semitones).`,endFall:n=>`Ends falling (−${n} semitones).`,endLevel:'Ends level.',oneBeat:'Only one sound found. Record a full sentence to see where the stress falls.'},
  fr:{input:'Entrée',devDefault:'Micro par défaut',gain:'Gain',noiseShort:'Bruit',start:'Lancer l’enregistrement',stop:'Arrêter',open:'Ouvrir',sample:'Exemple',play:'Lire',pause:'Pause',takes:'Prises',analyse:'Analyser',export:'Exporter',delete:'Supprimer',keepNote:'Les prises restent tant que cette page est ouverte. Les applis Android et Windows les enregistrent en fichiers.',
    wordsLbl:'Ce qui a été dit',wordsPh:'Tapez la phrase',label:'Étiqueter',section:'Passage',pitch:'Intonation',model:'Modèle',you:'Vous',loud:'Intensité',dbStress:'dB · accent',slow:'Ralenti ×0,5',compare:'Comparer à un modèle',again:'Refaire un essai',tabRec:'Enregistrer',tabAn:'Analyser',
    sound:'Son',eq:'Égaliseur',lowcut:'Coupe-bas',nf:'Filtre anti-bruit',reduce:'Réduction',gate:'Seuil',hearProc:'Écouter les prises avec ces réglages',format:'Format',applyProc:'Appliquer gain, égaliseur et filtre',drive:'Exporter vers Google Drive',save:'Enregistrer le fichier',
@@ -287,7 +287,7 @@ const STR = {
    driveMissing:'Google Drive n’est pas connecté. Ajoutez-le dans Paramètres claude.ai → Connecteurs, puis réessayez.',driveReauth:'Reconnectez Google Drive dans Paramètres claude.ai → Connecteurs.',driveApproval:'L’envoi demande votre accord. Claude le demande quand cette page est ouverte sur claude.ai.',driveUnavailable:'L’export Google Drive n’est pas disponible ici. Utilisez « Enregistrer le fichier ».',driveFail:'Google Drive n’a pas confirmé l’envoi. Vérifiez votre Drive avant de réessayer.',driveBig:'Ce fichier est trop lourd pour être envoyé depuis cette page. Utilisez « Enregistrer le fichier » ou le MP3.',
    saveUnavailable:'L’enregistrement de fichiers n’est pas disponible ici. Utilisez Google Drive.',
    deleted:n=>`${n} supprimée`,undo:'Annuler',decodeFail:'Ce fichier n’a pas pu être lu comme de l’audio. Essayez WAV, MP3 ou FLAC.',takeWord:'Prise',sampleName:'Phrase d’exemple',analysing:'Analyse…',stereo:'stéréo',keepApp:'Les prises restent sur cet appareil jusqu’à leur suppression.',driveAndroid:'Partager vers Google Drive',driveWin:'Enregistrer dans le dossier Google Drive',
-   savedTo:p=>`Enregistré : ${p}`,shareHint:'Choisissez Google Drive dans le menu de partage.',saveFail:'Le fichier n’a pas pu être enregistré. Vérifiez l’espace libre et réessayez.',cancelled:'Annulé.',float32:'32 bits flottant',oneBeat:'Un seul son repéré. Enregistrez une phrase complète pour voir où tombe l’accent.'}
+   savedTo:p=>`Enregistré : ${p}`,shareHint:'Choisissez Google Drive dans le menu de partage.',saveFail:'Le fichier n’a pas pu être enregistré. Vérifiez l’espace libre et réessayez.',cancelled:'Annulé.',float32:'32 bits flottant',pitchKey:'Hz · plus épais = plus fort',endRise:n=>`Finit en montant (+${n} demi-tons).`,endFall:n=>`Finit en descendant (−${n} demi-tons).`,endLevel:'Finit à plat.',oneBeat:'Un seul son repéré. Enregistrez une phrase complète pour voir où tombe l’accent.'}
 };
 const HOST = window.AndroidHost ? 'android' : window.electronHost ? 'win' : 'web';
 let lang = 'en';
@@ -703,24 +703,50 @@ function drawPitch() {
   const X = s => (s - t0) / span * (W - 16) + 8;
   const m = S.cmp && S.takes.find(k => k.id === S.cmp);
   const mA = m ? analysis(m) : null;
-  let [lo, hiF] = voicedRange(A); if (mA) { const r = voicedRange(mA.A); lo = Math.min(lo, r[0]); hiF = Math.max(hiF, r[1]); }
-  lo = Math.max(50, lo - 15); hiF = hiF + 15;
-  const Y = f => H - 14 - (Math.log(f) - Math.log(lo)) / (Math.log(hiF) - Math.log(lo)) * (H - 28);
+  const ct = RLab.contour(A, t0, t1);
+  const mct = mA && mA.segs.length ? RLab.contour(mA.A, mA.segs[0].a, mA.segs[mA.segs.length - 1].b) : null;
+  const all = ct.f.concat(mct ? mct.f : []).sort((p, q) => p - q);
+  let lo = all.length ? all[Math.floor(all.length * .02)] : 80, hiF = all.length ? all[Math.floor(all.length * .98)] : 200;
+  lo = Math.max(50, lo * 0.85); hiF = Math.max(hiF * 1.12, lo * 1.5);
+  const top = 18, bot = 26;
+  const Y = f => H - bot - (Math.log(f) - Math.log(lo)) / (Math.log(hiF) - Math.log(lo)) * (H - top - bot);
   const st = segs.find(s => s.stressed);
-  if (st) { g.fillStyle = hi; g.globalAlpha = .16; g.fillRect(X(st.a), 0, X(st.b) - X(st.a), H); g.globalAlpha = 1; }
-  g.strokeStyle = surf; g.lineWidth = 1; segs.slice(1).forEach(s => { g.beginPath(); g.moveTo(X(s.a), 0); g.lineTo(X(s.a), H); g.stroke(); });
-  g.fillStyle = mut; g.font = '11px ' + css('--font-num'); g.fillText(Math.round(hiF) + ' Hz', 6, 14); g.fillText(Math.round(lo) + ' Hz', 6, H - 4);
-  const line = (an, segsX, toX, col, w, dash) => {
-    g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.lineJoin = 'round'; g.beginPath(); let on = false;
-    an.f0.forEach((f, i) => { const s = i * an.hop; if (!f || s < segsX[0].a || s > segsX[segsX.length - 1].b) { on = false; return; } const x = toX(s), y = Y(f); on ? g.lineTo(x, y) : g.moveTo(x, y); on = true; });
-    g.stroke(); g.setLineDash([]);
+  if (st) { g.fillStyle = hi; g.globalAlpha = .12; g.fillRect(X(st.a), 0, X(st.b) - X(st.a), H); g.globalAlpha = 1; }
+  g.strokeStyle = surf; g.lineWidth = 1; segs.slice(1).forEach(s => { g.beginPath(); g.moveTo(X(s.a), 0); g.lineTo(X(s.a), H - bot + 4); g.stroke(); });
+  g.fillStyle = mut; g.font = '11px ' + css('--font-num'); g.fillText(Math.round(hiF) + ' Hz', 6, 13); g.fillText(Math.round(lo) + ' Hz', 6, H - bot - 4);
+  /* the ribbon: one continuous line, thicker where the voice is louder, red through the stressed word */
+  const ribbon = (c, toX, colorAt, wMin, wMax) => {
+    const n = c.t.length; if (n < 2) return;
+    let i = 0;
+    while (i < n - 1) {
+      const col = colorAt(c.t[i]); let j = i;
+      while (j < n - 1 && colorAt(c.t[j + 1]) === col) j++;
+      const end = Math.min(n - 1, j + 1);
+      g.beginPath();
+      for (let k = i; k <= end; k++) { const w = wMin + (wMax - wMin) * c.w[k]; g.lineTo(toX(c.t[k]), Y(c.f[k]) - w / 2); }
+      for (let k = end; k >= i; k--) { const w = wMin + (wMax - wMin) * c.w[k]; g.lineTo(toX(c.t[k]), Y(c.f[k]) + w / 2); }
+      g.closePath(); g.fillStyle = col; g.fill();
+      i = end;
+    }
   };
-  if (mA && mA.segs.length) {
-    // you (current take) dashed over model (picked take), each stretched to the same span
-    const ms = mA.segs, m0 = ms[0].a, m1 = ms[ms.length - 1].b;
-    line(mA.A, ms, s => (s - m0) / (m1 - m0) * (W - 16) + 8, ink, 3.5);
-    line(A, segs, X, mut, 2.5, [6, 5]);
-  } else line(A, segs, X, ink, 3.5);
+  const thin = (c, toX, col) => {
+    g.strokeStyle = col; g.lineWidth = 2.5; g.setLineDash([6, 5]); g.lineJoin = 'round'; g.beginPath();
+    c.t.forEach((s, k) => { const x = toX(s), y = Y(c.f[k]); k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.setLineDash([]);
+  };
+  if (mct) {
+    const m0 = mct.t[0], m1 = mct.t[mct.t.length - 1] || m0 + 1;
+    ribbon(mct, s => (s - m0) / (m1 - m0) * (W - 16) + 8, () => ink, 1.5, 13);
+    thin(ct, X, mut);
+  } else ribbon(ct, X, s => st && s >= st.a && s < st.b ? hi : ink, 1.5, 14);
+  /* rise / fall marks under each word (1.5 semitones or more) */
+  segs.forEach(s => {
+    const mv = RLab.movement(ct, s.a, s.b); if (Math.abs(mv) < 1.5) return;
+    const x = (X(s.a) + X(s.b)) / 2, y = H - 12, up = mv > 0;
+    g.fillStyle = s.stressed ? hi : mut; g.beginPath();
+    if (up) { g.moveTo(x - 6, y + 5); g.lineTo(x + 6, y - 5); g.lineTo(x + 6, y + 5); }
+    else { g.moveTo(x - 6, y - 5); g.lineTo(x + 6, y + 5); g.lineTo(x - 6, y + 5); }
+    g.closePath(); g.fill();
+  });
   if (player.take === t && !audio.paused) { const p = audio.currentTime - analysis(t).start; if (p >= t0 && p <= t1) { g.fillStyle = hi; g.fillRect(X(p) - 1, 0, 3, H); } }
 }
 function rangeHz(A) { const r = voicedRange(A); return Math.round(r[1] - r[0]); }
@@ -755,7 +781,10 @@ function renderAnalyse() {
   if (st && segs.length > 1) {
     const others = segs.filter(s => s !== st), avg = others.length ? others.reduce((a, s) => a + s.db, 0) / others.length : st.db;
     const fn = T(mode === 'syl' ? 'noteSyl' : 'noteWord');
-    $('anNote').textContent = fn(st.label, dec((st.db - avg).toFixed(1)), st.f0 ? Math.round(st.f0) : 0);
+    const ct = RLab.contour(analysis(t).A, segs[0].a, segs[segs.length - 1].b);
+    const last = segs[segs.length - 1], mv = RLab.movement(ct, last.a, last.b);
+    const end = Math.abs(mv) < 1.5 ? T('endLevel') : (mv > 0 ? T('endRise') : T('endFall'))(dec(Math.abs(mv).toFixed(1)));
+    $('anNote').textContent = fn(st.label, dec((st.db - avg).toFixed(1)), st.f0 ? Math.round(st.f0) : 0).replace(/\.$/, '') + '. ' + end;
   } else $('anNote').textContent = T('oneBeat');
   // compare
   const sel = $('cmpSel'); sel.innerHTML = '';
