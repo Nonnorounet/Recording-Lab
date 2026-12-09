@@ -18,21 +18,40 @@
   "build": {
     "appId": "com.nonnorounet.recordinglab",
     "productName": "Recording Lab",
-    "artifactName": "Recording-Lab-${version}-${arch}-${target}.${ext}",
-    "directories": { "output": "dist" },
-    "files": ["main.js", "preload.js", "web/**/*"],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**/*"
+    ],
     "win": {
       "icon": "build/icon.png",
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Recording Lab"
+      "shortcutName": "Recording Lab",
+      "artifactName": "Recording-Lab-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Recording-Lab-Portable-${version}.${ext}"
     }
   }
 }
