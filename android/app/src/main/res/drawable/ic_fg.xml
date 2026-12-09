@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Square microphone with a red "recording" dot, Mono UI style. 108dp canvas, art inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#d9dadc" android:pathData="M46,30h16v30h-16z" />
+    <path android:strokeColor="#d9dadc" android:strokeWidth="4" android:fillColor="#00000000"
+        android:pathData="M38,52v6a16,16 0,0 0,32 0v-6M54,74v8M44,82h20" />
+    <path android:fillColor="#a34134" android:pathData="M70,30m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+</vector>

@@ -1,0 +1,38 @@
+{
+  "name": "recording-lab",
+  "productName": "Recording Lab",
+  "version": "0.1.0",
+  "description": "Session audio recorder with EQ, noise filter, WAV/FLAC/MP3 export and stress/intonation analysis",
+  "main": "main.js",
+  "author": "Nonnorounet",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.nonnorounet.recordinglab",
+    "productName": "Recording Lab",
+    "artifactName": "Recording-Lab-${version}-${arch}-${target}.${ext}",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "web/**/*"],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Recording Lab"
+    }
+  }
+}

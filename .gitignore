@@ -1,0 +1,10 @@
+android/.gradle/
+android/build/
+android/app/build/
+android/build-assets/
+android/local.properties
+windows/node_modules/
+windows/dist/
+windows/web/
+*.keystore
+.DS_Store
